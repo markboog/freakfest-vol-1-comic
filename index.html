@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#16131d"><title>Comic</title>
+<style>body{margin:0;background:#16131d;color:#fff2cf;font:600 1rem system-ui;text-align:center}#gate{padding:30vh 1rem}</style></head>
+<body><p id="gate">Opening…</p>
+<script>
+(async () => {
+  const gate = document.querySelector('#gate');
+  const locked = 'This comic only opens from its full link. Ask the person who sent it to share the link again.';
+  const bookKey = location.hash.slice(1).split('/')[0];
+  addEventListener('hashchange', () => { if (location.hash.slice(1).split('/')[0] !== bookKey) location.reload(); });
+  if (!/^[\w-]{43}$/.test(bookKey)) { gate.textContent = locked; return; }
+  try {
+    const raw = Uint8Array.from(atob(bookKey.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+    const openFile = async url => {
+      const r = await fetch(url);
+      if (!r.ok) throw new Error('network');
+      const b = new Uint8Array(await r.arrayBuffer());
+      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(0, 12) }, key, b.subarray(12));
+    };
+    const book = JSON.parse(new TextDecoder().decode(await openFile('data/book.bin?v=my596suq')));
+    document.title = book.title;
+    document.head.querySelector('style').textContent = book.style;
+    document.body.innerHTML = book.body;
+    window.__book = { bookKey, openFile, names: book.names };
+    const s = document.createElement('script'); s.textContent = book.js; document.body.append(s); delete window.__book;
+  } catch (e) { gate.textContent = e.name === 'OperationError' ? locked : 'The comic did not load. Please check your connection and reload.'; }
+})();
+</script></body></html>
