@@ -1,0 +1,88 @@
+name: Semgrep CE SAST
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: semgrep-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  semgrep:
+    runs-on: ubuntu-slim
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Decide whether the scan is needed
+        id: decide
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          SHA: ${{ github.sha }}
+          REF: ${{ github.ref }}
+          BEFORE: ${{ github.event.before }}
+          FORCED: ${{ github.event.forced }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          WORKFLOW: semgrep.yml
+          JOB: semgrep
+          CHECK_STEP: Run Semgrep CE (blocking)
+        run: |
+          skip=$(bash .github/scripts/ci-gate.sh) || skip=false
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+
+      - name: Install Semgrep CE (pinned)
+        if: steps.decide.outputs.skip != 'true'
+        run: python3 -m pip install --disable-pip-version-check semgrep==1.190.0
+
+      - name: Run Semgrep CE (blocking)
+        if: steps.decide.outputs.skip != 'true'
+        shell: bash
+        run: |
+          # Semgrep does not read JavaScript inside HTML, so scan the inline scripts as .js.
+          mkdir -p "$RUNNER_TEMP/inline"
+          python3 - <<'PY'
+          import os, re
+          html = open("index.html", encoding="utf-8").read()
+          scripts = re.findall(r"<script[^>]*>(.*?)</script>", html, re.S)
+          if not any(s.strip() for s in scripts):
+              raise SystemExit("No inline script found in index.html")
+          with open(os.path.join(os.environ["RUNNER_TEMP"], "inline", "loader.js"), "w", encoding="utf-8") as out:
+              out.write("\n;\n".join(scripts))
+          PY
+          semgrep scan \
+            --config p/javascript \
+            --config p/owasp-top-ten \
+            --config p/security-audit \
+            --config p/secrets \
+            --metrics=off \
+            --error \
+            --sarif \
+            --output semgrep.sarif \
+            index.html .github "$RUNNER_TEMP/inline/loader.js"
+
+      - name: Upload Semgrep SARIF artifact
+        if: always() && steps.decide.outputs.skip != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: semgrep-report
+          if-no-files-found: ignore
+          retention-days: 7
+          path: semgrep.sarif
