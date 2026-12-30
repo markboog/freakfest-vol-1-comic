@@ -1,4 +1,4 @@
-# Free CI fallback while GitHub Actions quota is exhausted. SNYK_TOKEN Travis env var, weekly cron only.
+# Free CI fallback while GitHub Actions quota is exhausted. OSV-Scanner+Trivy, no token.
 os: linux
 dist: noble
 language: node_js
@@ -7,7 +7,7 @@ git:
   depth: false
 install: skip
 script:
-  - bash scripts/snyk-travis.sh
+  - bash scripts/security-deps.sh
   - node --test .github/scripts/site.test.mjs
   - bash scripts/security.sh
 notifications:
