@@ -15,7 +15,11 @@ tar -xzf "$work/gitleaks.tar.gz" -C "$work" gitleaks
 "$work/gitleaks" detect --source . --redact --no-banner
 
 echo "== Semgrep CE =="
-python3 -m pip install --user --disable-pip-version-check semgrep==1.190.0
+# --user works on the system Python (node/java images); Travis Python
+# virtualenvs reject it, so fall back to a plain install there.
+python3 -m pip install --user --disable-pip-version-check semgrep==1.190.0 \
+  || python3 -m pip install --disable-pip-version-check semgrep==1.190.0
+SEMGREP="$(command -v semgrep || echo "$HOME/.local/bin/semgrep")"
 # Semgrep does not read JavaScript inside HTML, so scan the inline scripts as .js.
 mkdir -p "$work/inline"
 python3 - "$work/inline/loader.js" <<'PYEOF'
@@ -26,4 +30,4 @@ if not any(s.strip() for s in scripts):
     raise SystemExit("No inline script found in index.html")
 open(sys.argv[1], "w", encoding="utf-8").write("\n;\n".join(scripts))
 PYEOF
-"$HOME/.local/bin/semgrep" scan --config p/javascript --config p/owasp-top-ten --config p/security-audit --config p/secrets --metrics=off --error index.html .github "$work/inline/loader.js"
+"$SEMGREP" scan --config p/javascript --config p/owasp-top-ten --config p/security-audit --config p/secrets --metrics=off --error index.html .github "$work/inline/loader.js"
