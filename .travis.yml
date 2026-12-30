@@ -8,5 +8,6 @@ git:
 install: skip
 script:
   - node --test .github/scripts/site.test.mjs
+  - bash scripts/security.sh
 notifications:
   email: false

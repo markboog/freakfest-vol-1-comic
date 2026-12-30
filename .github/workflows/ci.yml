@@ -23,6 +23,8 @@ jobs:
       contents: read
       actions: read
       pull-requests: read
+    env:
+      HAS_CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN != '' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -52,4 +54,22 @@ jobs:
 
       - name: Check the published site
         if: steps.decide.outputs.skip != 'true'
-        run: node --test .github/scripts/site.test.mjs
+        run: |
+          node --test \
+            --experimental-test-coverage \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=lcov --test-reporter-destination="$RUNNER_TEMP/lcov.info" \
+            .github/scripts/site.test.mjs
+
+      - name: Upload coverage to Codecov
+        if: steps.decide.outputs.skip != 'true' && env.HAS_CODECOV_TOKEN == 'true'
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ${{ runner.temp }}/lcov.info
+          disable_search: true
+          fail_ci_if_error: false
+
+      - name: Skip Codecov upload without a token
+        if: steps.decide.outputs.skip != 'true' && env.HAS_CODECOV_TOKEN != 'true'
+        run: echo "::notice title=Codecov upload skipped::Add the CODECOV_TOKEN repository secret to upload coverage."
