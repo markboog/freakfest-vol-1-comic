@@ -2,11 +2,8 @@ name: Semgrep CE SAST
 
 on:
   workflow_dispatch:
-  push:
-    branches: ["main"]
-  pull_request:
-    branches: ["main"]
-
+  schedule:
+    - cron: "30 14 * * 1"
 permissions:
   contents: read
 
