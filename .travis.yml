@@ -1,0 +1,12 @@
+# Free CI fallback while GitHub Actions quota is exhausted. No secrets.
+os: linux
+dist: noble
+language: node_js
+node_js: 22
+git:
+  depth: false
+install: skip
+script:
+  - node --test .github/scripts/site.test.mjs
+notifications:
+  email: false
