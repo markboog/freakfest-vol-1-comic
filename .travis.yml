@@ -1,4 +1,4 @@
-# Free CI fallback while GitHub Actions quota is exhausted. No secrets.
+# Free CI fallback while GitHub Actions quota is exhausted. OSV-Scanner+Trivy, no token.
 os: linux
 dist: noble
 language: node_js
@@ -7,6 +7,7 @@ git:
   depth: false
 install: skip
 script:
+  - bash scripts/security-deps.sh
   - node --test .github/scripts/site.test.mjs
   - bash scripts/security.sh
 notifications:
